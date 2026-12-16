@@ -7,6 +7,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Http } from '../../services/http/http';
 
 @Component({
   selector: 'app-signup',
@@ -19,6 +20,8 @@ export class Signup {
   private router = inject(Router);
 
   submitted = false;
+
+  constructor(private httpService: Http) {}
 
   form = this.fb.group(
     {
@@ -43,10 +46,12 @@ export class Signup {
   submit() {
     this.submitted = true;
     if (this.form.invalid) return;
+    const { name, email, password } = this.form.value;
 
-    // TODO: call your auth service here
-    console.log('Signup:', this.form.value);
-    this.router.navigate(['/login']);
+    this.httpService.createNewUser({ name, email, password}).subscribe({
+      next: () => this.router.navigate(['/login']),
+      error: (err) => console.error(err.error?.message || 'Unable to create account')
+    });
   }
 
   ssoLogin(provider: 'google' | 'github') {

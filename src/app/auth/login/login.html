@@ -21,13 +21,34 @@
 
       <div class="field">
         <label for="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          formControlName="password"
-          placeholder="••••••••"
-          [class.invalid]="submitted && f.password.invalid"
-        />
+        <div class="password-input" style="position: relative; width: 100%;">
+          <input
+            #passwordInput
+            id="password"
+            type="password"
+            formControlName="password"
+            placeholder="••••••••"
+            [class.invalid]="submitted && f.password.invalid"
+            style="box-sizing: border-box; width: 100%; padding-right: 3rem;"
+          />
+          <button
+            type="button"
+            class="password-toggle"
+            aria-label="Show or hide password"
+            (click)="passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password'"
+            style="position: absolute; top: 50%; right: 0.75rem; transform: translateY(-50%); display: grid; place-items: center; padding: 0; border: 0; background: transparent; line-height: 0;"
+          >
+            <!-- <svg viewBox="0 0 24 24" aria-hidden="true" style="display: block; width: 1.25rem; height: 1.25rem;">
+              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+              <circle cx="12" cy="12" r="2.5" />
+            </svg> -->
+            @if(passwordInput.type == 'password') {
+              <i class="fa-solid fa-eye"></i>
+            } @else {
+              <i class="fa-solid fa-eye-slash"></i>
+            } 
+          </button>
+        </div>
         @if (submitted && f.password.invalid) {
           <p class="error">Password must be at least 6 characters.</p>
         }

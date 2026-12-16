@@ -1,3 +1,29 @@
 <!-- <app-editor></app-editor> -->
 <!-- <app-questions></app-questions> -->
- <router-outlet></router-outlet>
+<router-outlet></router-outlet>
+
+@for (alert of alerts(); track alert.id) {
+  <section
+    class="app-alert"
+    [class.alert-success]="alert.type === 'success'"
+    [class.alert-warning]="alert.type === 'warning'"
+    [class.alert-failure]="alert.type === 'failure'"
+    role="alert"
+  >
+    <div class="alert-content">
+      <strong class="alert-status">{{ alert.type }}</strong>
+      <span>{{ alert.message }}</span>
+    </div>
+    <button
+      class="alert-close"
+      type="button"
+      aria-label="Close alert"
+      (click)="dismissAlert()"
+    >
+      &times;
+    </button>
+    <div class="alert-progress" aria-hidden="true">
+      <div class="alert-progress-bar"></div>
+    </div>
+  </section>
+}

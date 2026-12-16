@@ -29,15 +29,15 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const dbURI = 'mongodb://localhost:27017/user';
 
-db.connect(dbURI, {useNewUrlParser: true, useUnifiedTopology: true}).then(() => {
+db.connect(dbURI).then(() => {
   console.log('db connected');
-}).catch(() => {
-  console.log('error in db connection');
+}).catch((error) => {
+  console.error('MongoDB connection failed:', error);
 })
 
 app.use('/', indexRouter);
 app.use('/editor', usersRouter);
-app.use('./db', dbRouter);
+app.use('/db', dbRouter);
 
 // catch 404 and forward to error handler
 app.use(function(req, res, next) {

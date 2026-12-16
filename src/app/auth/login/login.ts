@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Http } from '../../services/http/http';
 
 @Component({
   selector: 'app-login',
@@ -9,10 +10,14 @@ import { Router, RouterLink } from '@angular/router';
   styleUrl: './login.scss',
 })
 export class Login {
-   private fb = inject(FormBuilder);
+  private fb = inject(FormBuilder);
   private router = inject(Router);
 
   submitted = false;
+
+  constructor(private httpService: Http) {
+
+  }
 
   form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
@@ -28,9 +33,20 @@ export class Login {
     this.submitted = true;
     if (this.form.invalid) return;
 
-    // TODO: call your auth service here
-    console.log('Login:', this.form.value);
-    this.router.navigate(['/']); // redirect after success
+    let tokenSubscription = this.httpService.sendCredentials(this.form.value).subscribe({
+      next: (ele: any) => {
+        console.log('login success', ele);
+        localStorage.setItem('refresh_token', JSON.stringify(ele.refreshToken));
+        localStorage.setItem('access_token', JSON.stringify(ele.accessToken));
+        localStorage.setItem('user', JSON.stringify(ele.user));
+        this.router.navigate(['/questions'])
+      }, error: (err) => {
+        console.log('error in login', err)
+      }, complete : () => {
+        console.log('Login complete')
+        tokenSubscription.unsubscribe();
+      }
+    })
   }
 
   ssoLogin(provider: 'google' | 'github') {

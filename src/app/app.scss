@@ -1,0 +1,84 @@
+:host {
+  display: block;
+}
+
+.app-alert {
+  position: fixed;
+  z-index: 1100;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  width: min(24rem, calc(100vw - 2rem));
+  min-height: 4.5rem;
+  padding: 1rem 2.75rem 1rem 1rem;
+  overflow: hidden;
+  border: 1px solid;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 18%);
+}
+
+.alert-success {
+  color: #155724;
+  border-color: #28a745;
+  background: #d4edda;
+}
+
+.alert-warning {
+  color: #856404;
+  border-color: #ffc107;
+  background: #fff3cd;
+}
+
+.alert-failure {
+  color: #721c24;
+  border-color: #dc3545;
+  background: #f8d7da;
+}
+
+.alert-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.alert-status {
+  text-transform: capitalize;
+}
+
+.alert-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.55rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.alert-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 0.2rem;
+  background: rgb(0 0 0 / 12%);
+}
+
+.alert-progress-bar {
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+  animation: alert-progress 5s linear forwards;
+}
+
+@keyframes alert-progress {
+  to {
+    transform: scaleX(0);
+  }
+}
