@@ -3,9 +3,9 @@ var router = express.Router();
 var dbController = require('../controller/db.controller');
 
 // GET METHODS
-router.get('/getToken', dbController.getToken);
+router.get('/getAllQuestion', dbController.getAllQuestionsFromDB);
 
 // POST METHODS
-router.post('/createNewUser', dbController.createNewUser);
+router.post('/createQuestion', dbController.createNewQuestion);
 
 module.exports = router;

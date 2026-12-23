@@ -20,8 +20,8 @@ export class Login {
   }
 
   form = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    email: ['gobinathrajendhiran@gmail.com', [Validators.required, Validators.email]],
+    password: ['12345678', [Validators.required, Validators.minLength(6)]],
     remember: [false],
   });
 
@@ -36,10 +36,13 @@ export class Login {
     let tokenSubscription = this.httpService.sendCredentials(this.form.value).subscribe({
       next: (ele: any) => {
         console.log('login success', ele);
-        localStorage.setItem('refresh_token', JSON.stringify(ele.refreshToken));
-        localStorage.setItem('access_token', JSON.stringify(ele.accessToken));
         localStorage.setItem('user', JSON.stringify(ele.user));
-        this.router.navigate(['/questions'])
+        localStorage.setItem('accessToken', JSON.stringify(ele.accessToken));
+        localStorage.setItem('refreshToken', JSON.stringify(ele.refreshToken));
+        const delay = Date.now() + this.httpService.accessExpiryTime;
+        localStorage.setItem('nextRefreshTime', JSON.stringify(delay))
+        this.httpService.refreshAPI();
+        this.router.navigate(['/questions']);
       }, error: (err) => {
         console.log('error in login', err)
       }, complete : () => {

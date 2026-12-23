@@ -120,12 +120,10 @@ const submitCodeToAI = async (req, res) => {
                 }
             }
         });
-        console.log(response.text);
         // return JSON.parse(response.text);
         const result = JSON.parse(response.text);
         res.json(result);
     } catch (error) {
-        console.error('Error submitting code to AI:', error);
         res.status(500).send({ error: 'Failed to analyze code.' });
     }
 };

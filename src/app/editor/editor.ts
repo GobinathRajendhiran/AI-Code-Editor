@@ -1,10 +1,21 @@
-import { Component, Signal, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { finalize } from 'rxjs';
 import { Http } from '../../services/http/http';
 
-interface InterviewQuestion {
-  id: string;
+export interface InterviewQuestion {
+  id?: string;
+  _id?: string;
   title: string;
   topic: string;
   difficulty: 'Easy' | 'Medium' | 'Hard';
@@ -24,9 +35,11 @@ interface InterviewQuestion {
   showInProblemSelector: boolean;
   allowAiExplanation: boolean;
   allowSavedAttempts: boolean;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
 }
 
-interface AiResult {
+export interface AiResult {
   score: number;
   correctness: string;
   codeQuality: string;
@@ -37,191 +50,310 @@ interface AiResult {
   interviewExplanation: string;
 }
 
-interface SavedAttempt {
+export interface SavedAttempt {
+  id: string;
   questionId: string;
   code: string;
   createdAt: Date;
 }
 
+type LeftTab = 'problem' | 'attempts';
+
+const SELECTED_QUESTION_KEY = 'selectedQuestion';
+
 @Component({
   selector: 'app-editor',
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, DatePipe],
   templateUrl: './editor.html',
   styleUrl: './editor.scss',
 })
-export class Editor {
-  selectedQuestionId = '';
-  selectedQuestion: InterviewQuestion | null = null;
+export class Editor implements OnInit {
+  private readonly httpService = inject(Http);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
-  userCode = '';
-  aiResult: any = signal(null);
-  savedAttempts: SavedAttempt[] = [];
+  @ViewChild('resultSection') resultSection?: ElementRef<HTMLElement>;
+  @ViewChild('gutterRef') gutterRef?: ElementRef<HTMLDivElement>;
 
-  questions: InterviewQuestion[] = [
-    {
-      id: 'q1',
-      title: 'Find the Longest Word',
-      topic: 'String',
-      difficulty: 'Easy',
-      brief: 'Find the longest word from the given sentence.',
-      description:
-        'Given a sentence, return the longest word. If multiple words have the same length, return the first longest word.',
-      sampleInput: '"I love JavaScript programming"',
-      sampleOutput: '"programming"',
-      explanation:
-        'The word "programming" has the highest length compared to other words.',
-      language: 'JavaScript',
-      starterCode: `function findLongestWord(sentence) {
-  // write your code here
-}
+  // Core state signals
+  readonly selectedQuestion = signal<InterviewQuestion | null>(null);
+  readonly userCode = signal('');
+  readonly aiResult = signal<AiResult | null>(null);
+  readonly savedAttempts = signal<SavedAttempt[]>([]);
 
-console.log(findLongestWord("I love JavaScript programming"));`,
-      expectedApproach:
-        'Split the sentence into words, loop through each word, compare the length, and return the longest word.',
-      constraints:
-        'Input will be a non-empty string. Words are separated by spaces.',
-      commonMistakes:
-        'Returning the length instead of the word. Not handling multiple spaces. Not returning the first longest word.',
-      tags: ['string', 'loop', 'interview'],
-      score: 10,
-      status: 'Published',
-      showInProblemSelector: true,
-      allowAiExplanation: true,
-      allowSavedAttempts: true
-    },
-    {
-      id: 'q2',
-      title: 'Reverse an Array',
-      topic: 'Array',
-      difficulty: 'Easy',
-      brief: 'Reverse the given array without using the reverse method.',
-      description:
-        'Given an array, return a new array with the elements in reverse order. Do not use the built-in reverse method.',
-      sampleInput: '[1, 2, 3, 4]',
-      sampleOutput: '[4, 3, 2, 1]',
-      explanation:
-        'The last element becomes first, and the first element becomes last.',
-      language: 'JavaScript',
-      starterCode: `function reverseArray(arr) {
-  // write your code here
-}
+  // UI state signals
+  readonly activeLeftTab = signal<LeftTab>('problem');
+  readonly isAnalyzing = signal(false);
+  readonly analyzeError = signal<string | null>(null);
+  readonly statusMessage = signal<string | null>(null);
+  readonly copiedSolution = signal(false);
 
-console.log(reverseArray([1, 2, 3, 4]));`,
-      expectedApproach:
-        'Loop from the last index to the first index and push each value into a new array.',
-      constraints:
-        'Do not use Array.prototype.reverse(). Input will always be an array.',
-      commonMistakes:
-        'Using reverse method. Mutating the original array when not required. Wrong loop condition.',
-      tags: ['array', 'loop', 'basic'],
-      score: 10,
-      status: 'Published',
-      showInProblemSelector: true,
-      allowAiExplanation: true,
-      allowSavedAttempts: true
-    }
-  ];
+  // Derived signals
+  readonly lineNumbers = computed(() => {
+    const count = Math.max(15, this.userCode().split('\n').length);
+    return Array.from({ length: count }, (_, idx) => idx + 1);
+  });
 
-  constructor(private httpService: Http) {}
+  readonly canSubmit = computed(
+    () =>
+      !!this.selectedQuestion() &&
+      !!this.userCode().trim() &&
+      !this.isAnalyzing()
+  );
 
-  onQuestionChange(): void {
-    const question = this.questions.find(
-      item => item.id === this.selectedQuestionId
-    );
+  readonly scoreTier = computed<'high' | 'mid' | 'low'>(() => {
+    const score = this.aiResult()?.score ?? 0;
+    if (score >= 80) return 'high';
+    if (score >= 50) return 'mid';
+    return 'low';
+  });
 
-    if (!question) {
-      this.selectedQuestion = null;
-      this.userCode = '';
-      this.aiResult = signal(null);
-      this.savedAttempts = [];
+  private toastTimer?: ReturnType<typeof setTimeout>;
+
+  ngOnInit(): void {
+    this.hydrateQuestion();
+  }
+
+  private hydrateQuestion(): void {
+    const navState = history.state as { question?: InterviewQuestion } | null;
+    const stateQuestion = navState?.question;
+
+    if (stateQuestion) {
+      this.persistSelectedQuestion(stateQuestion);
+      this.initializeQuestion(stateQuestion);
       return;
     }
 
-    this.selectedQuestion = question;
-    this.userCode = question.starterCode;
-    this.aiResult = signal(null);
+    const stored = this.readSelectedQuestionFromStorage();
+    const routeId = this.route.snapshot.queryParamMap.get('id');
 
-    this.loadSavedAttempts(question.id);
+    if (stored && (!routeId || this.getQuestionId(stored) === routeId)) {
+      this.initializeQuestion(stored);
+      return;
+    }
+
+    // Optional: If you have a GET /questions/:id API endpoint, fetch by `routeId` here.
+    if (stored) {
+      this.initializeQuestion(stored);
+    }
+  }
+
+  private initializeQuestion(question: InterviewQuestion): void {
+    this.selectedQuestion.set(question);
+    this.userCode.set(question.starterCode ?? '');
+    this.aiResult.set(null);
+    this.analyzeError.set(null);
+    this.activeLeftTab.set('problem');
+
+    const qId = this.getQuestionId(question);
+    if (qId && question.allowSavedAttempts !== false) {
+      this.loadSavedAttempts(qId);
+    } else {
+      this.savedAttempts.set([]);
+    }
+  }
+
+  goBackToQuestions(): void {
+    // Update '/questions' if your Question List component uses a different route path
+    this.router.navigate(['/questions']);
+  }
+
+  setLeftTab(tab: LeftTab): void {
+    this.activeLeftTab.set(tab);
+  }
+
+  onCodeChange(value: string): void {
+    this.userCode.set(value);
+  }
+
+  syncScroll(textarea: HTMLTextAreaElement): void {
+    if (this.gutterRef?.nativeElement) {
+      this.gutterRef.nativeElement.scrollTop = textarea.scrollTop;
+    }
+  }
+
+  handleEditorKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') return;
+
+    event.preventDefault();
+    const textarea = event.target as HTMLTextAreaElement;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const current = this.userCode();
+    const updated = `${current.slice(0, start)}  ${current.slice(end)}`;
+
+    this.userCode.set(updated);
+
+    requestAnimationFrame(() => {
+      textarea.selectionStart = textarea.selectionEnd = start + 2;
+    });
   }
 
   resetStarterCode(): void {
-    if (!this.selectedQuestion) {
-      return;
-    }
+    const question = this.selectedQuestion();
+    if (!question) return;
 
-    this.userCode = this.selectedQuestion.starterCode;
-    this.aiResult = signal(null);
+    this.userCode.set(question.starterCode ?? '');
+    this.aiResult.set(null);
+    this.analyzeError.set(null);
+    this.showToast('Starter code restored');
   }
 
   analyzeCode(): void {
-    if (!this.selectedQuestion || !this.userCode.trim()) {
-      return;
-    }
+    const question = this.selectedQuestion();
+    const code = this.userCode().trim();
+    if (!question || !code || this.isAnalyzing()) return;
 
     const aiPayload = {
-      questionTitle: this.selectedQuestion.title,
-      topic: this.selectedQuestion.topic,
-      difficulty: this.selectedQuestion.difficulty,
-      description: this.selectedQuestion.description,
-      sampleInput: this.selectedQuestion.sampleInput,
-      sampleOutput: this.selectedQuestion.sampleOutput,
-      expectedApproach: this.selectedQuestion.expectedApproach,
-      constraints: this.selectedQuestion.constraints,
-      commonMistakes: this.selectedQuestion.commonMistakes,
-      userCode: this.userCode
+      questionId: this.getQuestionId(question),
+      questionTitle: question.title,
+      topic: question.topic,
+      difficulty: question.difficulty,
+      language: question.language,
+      description: question.description,
+      sampleInput: question.sampleInput,
+      sampleOutput: question.sampleOutput,
+      expectedApproach: question.expectedApproach,
+      constraints: question.constraints,
+      commonMistakes: question.commonMistakes,
+      userCode: this.userCode(),
     };
 
-    console.log('Send this payload to AI:', aiPayload);
-    this.httpService.analyzeCodeWithAI(aiPayload).subscribe((ele: any) => {
-      this.aiResult.set(ele);
-    })
+    this.isAnalyzing.set(true);
+    this.analyzeError.set(null);
+
+    let analyzeSubscription = this.httpService
+      .analyzeCodeWithAI(aiPayload)
+      .pipe(finalize(() => this.isAnalyzing.set(false)))
+      .subscribe({
+        next: (res: any) => {
+          this.aiResult.set(res);
+          requestAnimationFrame(() => {
+            this.resultSection?.nativeElement.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start',
+            });
+          });
+        },
+        error: (err: unknown) => {
+          console.error('AI analysis failed:', err);
+          this.analyzeError.set(
+            'Unable to analyze your code right now. Please try again.'
+          );
+        }, complete : () => {
+          analyzeSubscription.unsubscribe();
+        },
+      });
   }
 
   saveAttempt(): void {
-    if (!this.selectedQuestion || !this.userCode.trim()) {
+    const question = this.selectedQuestion();
+    const code = this.userCode();
+    if (!question || !code.trim() || question.allowSavedAttempts === false) {
       return;
     }
 
+    const questionId = this.getQuestionId(question);
     const attempt: SavedAttempt = {
-      questionId: this.selectedQuestion.id,
-      code: this.userCode,
-      createdAt: new Date()
+      id: `${Date.now()}`,
+      questionId,
+      code,
+      createdAt: new Date(),
     };
 
-    const storageKey = this.getStorageKey(this.selectedQuestion.id);
-
-    const existingAttempts = this.getAttemptsFromStorage(storageKey);
-    existingAttempts.unshift(attempt);
-
-    localStorage.setItem(storageKey, JSON.stringify(existingAttempts));
-
-    this.savedAttempts = existingAttempts;
-  }
-
-  loadSavedAttempts(questionId: string): void {
     const storageKey = this.getStorageKey(questionId);
-    this.savedAttempts = this.getAttemptsFromStorage(storageKey);
+    const updated = [attempt, ...this.getAttemptsFromStorage(storageKey)];
+
+    localStorage.setItem(storageKey, JSON.stringify(updated));
+    this.savedAttempts.set(updated);
+    this.showToast('Attempt saved locally');
   }
 
   loadAttempt(attempt: SavedAttempt): void {
-    this.userCode = attempt.code;
-    this.aiResult = signal(null);
+    this.userCode.set(attempt.code);
+    this.aiResult.set(null);
+    this.analyzeError.set(null);
+    this.showToast('Saved attempt loaded into editor');
+  }
+
+  deleteAttempt(attemptId: string): void {
+    const question = this.selectedQuestion();
+    if (!question) return;
+
+    const storageKey = this.getStorageKey(this.getQuestionId(question));
+    const updated = this.savedAttempts().filter((a) => a.id !== attemptId);
+
+    localStorage.setItem(storageKey, JSON.stringify(updated));
+    this.savedAttempts.set(updated);
+    this.showToast('Attempt removed');
+  }
+
+  applyBetterSolution(): void {
+    const better = this.aiResult()?.betterSolution;
+    if (!better) return;
+
+    this.userCode.set(better);
+    this.showToast('Better solution applied to editor');
+  }
+
+  copyBetterSolution(): void {
+    const better = this.aiResult()?.betterSolution;
+    if (!better || !navigator.clipboard) return;
+
+    navigator.clipboard.writeText(better).then(() => {
+      this.copiedSolution.set(true);
+      setTimeout(() => this.copiedSolution.set(false), 1800);
+    });
+  }
+
+  private loadSavedAttempts(questionId: string): void {
+    const storageKey = this.getStorageKey(questionId);
+    this.savedAttempts.set(this.getAttemptsFromStorage(storageKey));
+  }
+
+  private getQuestionId(question: InterviewQuestion): string {
+    return question.id ?? question._id ?? question.title;
   }
 
   private getStorageKey(questionId: string): string {
     return `saved_attempts_${questionId}`;
   }
 
-  private getAttemptsFromStorage(storageKey: string): SavedAttempt[] {
-    const attempts = localStorage.getItem(storageKey);
+  private persistSelectedQuestion(question: InterviewQuestion): void {
+    try {
+      localStorage.setItem(SELECTED_QUESTION_KEY, JSON.stringify(question));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
 
-    if (!attempts) {
+  private readSelectedQuestionFromStorage(): InterviewQuestion | null {
+    try {
+      const raw = localStorage.getItem(SELECTED_QUESTION_KEY);
+      return raw ? (JSON.parse(raw) as InterviewQuestion) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private getAttemptsFromStorage(storageKey: string): SavedAttempt[] {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return [];
+
+      return (JSON.parse(raw) as SavedAttempt[]).map((attempt, index) => ({
+        ...attempt,
+        id: attempt.id ?? `${attempt.questionId}-${index}`,
+        createdAt: new Date(attempt.createdAt),
+      }));
+    } catch {
       return [];
     }
+  }
 
-    return JSON.parse(attempts).map((attempt: SavedAttempt) => ({
-      ...attempt,
-      createdAt: new Date(attempt.createdAt)
-    }));
+  private showToast(message: string): void {
+    this.statusMessage.set(message);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.statusMessage.set(null), 2400);
   }
 }

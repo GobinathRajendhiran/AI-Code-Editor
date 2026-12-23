@@ -10,7 +10,6 @@ export class Http {
   constructor(private http: HttpClient){}
 
   analyzeCodeWithAI(userCode: any) {
-    console.log("code", userCode)
     return this.http.post(this.baseUrl+'editor/submitCode', { code: userCode });
   }
 }

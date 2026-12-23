@@ -1,258 +1,391 @@
-@if(showQuestionForm()) {
-    <div class="admin-page">
-  <div class="page-header">
-    <div>
-      <p class="eyebrow">Admin Panel</p>
-      <h1>Create Interview Question</h1>
-      <p class="subtitle">
-        Add coding problems for users to solve, analyze, and save their attempts.
-      </p>
-    </div>
+<div class="ql-page">
+  <div class="ql-glow-orb" aria-hidden="true"></div>
 
-    <button class="btn btn-secondary" type="button">
-      View Questions
-    </button>
-  </div>
-
-  <form class="question-form">
-    <div class="form-grid">
-      
-      <!-- LEFT SECTION -->
-      <section class="form-card main-card">
-        <div class="section-header">
-          <h2>Question Details</h2>
-          <p>Basic details shown in the problem selector.</p>
+  <div class="ql-container">
+    <!-- Header -->
+    <header class="ql-header">
+      <div class="ql-header-copy">
+        <div class="ql-eyebrow">
+          <span class="ql-eyebrow-dot"></span>
+          AI-Powered Interview Prep
         </div>
+        <h1 class="ql-title">Question List</h1>
+        <p class="ql-subtitle">
+          Pick a coding challenge to solve in the editor and receive AI-guided feedback on your approach, complexity, and edge cases.
+        </p>
+      </div>
 
-        <div class="form-group">
-          <label for="title">Question Title</label>
-          <input
-            id="title"
-            type="text"
-            placeholder="Example: Find the longest word in a sentence"
-          />
+      <div class="ql-stats-strip">
+        <div class="ql-stat-pill">
+          <span class="ql-stat-value">{{ counts().All }}</span>
+          <span class="ql-stat-label">Total</span>
         </div>
-
-        <div class="two-column">
-          <div class="form-group">
-            <label for="topic">Topic</label>
-            <select id="topic">
-              <option value="">Select topic</option>
-              <option>Array</option>
-              <option>String</option>
-              <option>Object</option>
-              <option>Promise</option>
-              <option>Recursion</option>
-              <option>Closure</option>
-              <option>Currying</option>
-              <option>DOM</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="difficulty">Difficulty</label>
-            <select id="difficulty">
-              <option value="">Select difficulty</option>
-              <option>Easy</option>
-              <option>Medium</option>
-              <option>Hard</option>
-            </select>
-          </div>
+        <div class="ql-stat-pill ql-stat-easy">
+          <span class="ql-stat-value">{{ counts().Easy }}</span>
+          <span class="ql-stat-label">Easy</span>
         </div>
-
-        <div class="form-group">
-          <label for="brief">Brief Question</label>
-          <textarea
-            id="brief"
-            rows="3"
-            placeholder="Write a short explanation of what the user needs to solve..."
-          ></textarea>
+        <div class="ql-stat-pill ql-stat-medium">
+          <span class="ql-stat-value">{{ counts().Medium }}</span>
+          <span class="ql-stat-label">Medium</span>
         </div>
-
-        <div class="form-group">
-          <label for="description">Full Description</label>
-          <textarea
-            id="description"
-            rows="6"
-            placeholder="Explain the problem clearly with input, output, and expected behavior..."
-          ></textarea>
+        <div class="ql-stat-pill ql-stat-hard">
+          <span class="ql-stat-value">{{ counts().Hard }}</span>
+          <span class="ql-stat-label">Hard</span>
         </div>
-      </section>
+      </div>
+    </header>
 
-      <!-- RIGHT SECTION -->
-      <aside class="form-card side-card">
-        <div class="section-header">
-          <h2>Settings</h2>
-          <p>Control visibility and category.</p>
-        </div>
+    <!-- Controls Bar: Search, Sort, View Mode -->
+    <section class="ql-toolbar" aria-label="Question list controls">
+      <!-- Search Input -->
+      <div class="ql-search-wrap">
+        <svg class="ql-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" stroke-linecap="round" />
+        </svg>
+        <input
+          type="text"
+          class="ql-search-input"
+          placeholder="Search by title, topic, tag, or language..."
+          [value]="searchQuery()"
+          (input)="onSearchChange($any($event.target).value)"
+          aria-label="Search questions"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            class="ql-search-clear"
+            (click)="clearSearch()"
+            aria-label="Clear search"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" />
+            </svg>
+          </button>
+        }
+      </div>
 
-        <div class="form-group">
-          <label for="status">Status</label>
-          <select id="status">
-            <option>Draft</option>
-            <option>Published</option>
-            <option>Archived</option>
+      <div class="ql-toolbar-right">
+        <!-- Sort Dropdown -->
+        <div class="ql-sort-wrap">
+          <label class="ql-sort-label" for="questionSort">Sort</label>
+          <select
+            id="questionSort"
+            class="ql-sort-select"
+            [value]="sortBy()"
+            (change)="onSortChange($any($event.target).value)"
+          >
+            @for (opt of sortOptions; track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
           </select>
         </div>
 
-        <div class="form-group">
-          <label for="score">Question Score</label>
-          <input
-            id="score"
-            type="number"
-            placeholder="Example: 10"
-          />
+        <!-- View Switcher -->
+        <div class="ql-view-toggle" role="group" aria-label="View type">
+          <button
+            type="button"
+            class="ql-view-btn"
+            [class.is-active]="viewMode() === 'cards'"
+            (click)="setViewMode('cards')"
+            aria-label="Card view"
+            title="Card view"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+            <span>Cards</span>
+          </button>
+
+          <button
+            type="button"
+            class="ql-view-btn"
+            [class.is-active]="viewMode() === 'table'"
+            (click)="setViewMode('table')"
+            aria-label="Table view"
+            title="Table view"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round" />
+            </svg>
+            <span>Table</span>
+          </button>
         </div>
-
-        <div class="form-group">
-          <label for="tags">Tags</label>
-          <input
-            id="tags"
-            type="text"
-            placeholder="array, string, interview"
-          />
-          <small>Separate tags using comma.</small>
-        </div>
-
-        <div class="checkbox-group">
-          <label>
-            <input type="checkbox" />
-            Show in problem selector
-          </label>
-
-          <label>
-            <input type="checkbox" />
-            Allow AI explanation
-          </label>
-
-          <label>
-            <input type="checkbox" />
-            Allow saved attempts
-          </label>
-        </div>
-      </aside>
-    </div>
-
-    <!-- EXAMPLES -->
-    <section class="form-card">
-      <div class="section-header">
-        <h2>Example Test Case</h2>
-        <p>Add sample input and output for users.</p>
-      </div>
-
-      <div class="two-column">
-        <div class="form-group">
-          <label for="sampleInput">Sample Input</label>
-          <textarea
-            id="sampleInput"
-            rows="4"
-            placeholder='Example: "I love JavaScript"'
-          ></textarea>
-        </div>
-
-        <div class="form-group">
-          <label for="sampleOutput">Sample Output</label>
-          <textarea
-            id="sampleOutput"
-            rows="4"
-            placeholder='Example: "JavaScript"'
-          ></textarea>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="explanation">Example Explanation</label>
-        <textarea
-          id="explanation"
-          rows="4"
-          placeholder="Explain why this output is correct..."
-        ></textarea>
       </div>
     </section>
 
-    <!-- STARTER CODE -->
-    <section class="form-card">
-      <div class="section-header">
-        <h2>Starter Code</h2>
-        <p>This code will be pre-filled in the code editor.</p>
-      </div>
-
-      <div class="form-group">
-        <label for="language">Language</label>
-        <select id="language">
-          <option>JavaScript</option>
-          <option>TypeScript</option>
-          <option>Python</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label for="starterCode">Starter Code</label>
-        <textarea
-          id="starterCode"
-          class="code-input"
-          rows="10"
-          spellcheck="false"
-          placeholder="function solve(input) {
-  // write your code here
-}"
-        ></textarea>
-      </div>
-    </section>
-
-    <!-- AI ANALYSIS GUIDE -->
-    <section class="form-card">
-      <div class="section-header">
-        <h2>AI Analyzer Guide</h2>
-        <p>Help AI understand what to check in user code.</p>
-      </div>
-
-      <div class="form-group">
-        <label for="expectedApproach">Expected Approach</label>
-        <textarea
-          id="expectedApproach"
-          rows="5"
-          placeholder="Example: Split the sentence into words, compare length, return the longest word..."
-        ></textarea>
-      </div>
-
-      <div class="form-group">
-        <label for="constraints">Constraints</label>
-        <textarea
-          id="constraints"
-          rows="4"
-          placeholder="Example: Input will be a non-empty string. Return only the first longest word if multiple words have same length."
-        ></textarea>
-      </div>
-
-      <div class="form-group">
-        <label for="commonMistakes">Common Mistakes</label>
-        <textarea
-          id="commonMistakes"
-          rows="4"
-          placeholder="Example: Not handling empty spaces, returning length instead of word, ignoring punctuation..."
-        ></textarea>
-      </div>
-    </section>
-
-    <!-- ACTIONS -->
-    <div class="form-actions">
-      <button class="btn btn-light" type="reset">
-        Clear
+    <!-- Difficulty Segregation Tabs -->
+    <nav class="ql-tabs" role="tablist" aria-label="Difficulty sections">
+      <button
+        type="button"
+        role="tab"
+        class="ql-tab"
+        [class.is-active]="activeTab() === 'All'"
+        [attr.aria-selected]="activeTab() === 'All'"
+        (click)="selectTab('All')"
+      >
+        <span>All Levels</span>
+        <span class="ql-tab-count">{{ counts().All }}</span>
       </button>
 
-      <button class="btn btn-secondary" type="button">
-        Save as Draft
+      <button
+        type="button"
+        role="tab"
+        class="ql-tab ql-tab-easy"
+        [class.is-active]="activeTab() === 'Easy'"
+        [attr.aria-selected]="activeTab() === 'Easy'"
+        (click)="selectTab('Easy')"
+      >
+        <span class="ql-dot dot-easy"></span>
+        <span>Easy</span>
+        <span class="ql-tab-count">{{ counts().Easy }}</span>
       </button>
 
-      <button class="btn btn-primary" type="submit">
-        Publish Question
+      <button
+        type="button"
+        role="tab"
+        class="ql-tab ql-tab-medium"
+        [class.is-active]="activeTab() === 'Medium'"
+        [attr.aria-selected]="activeTab() === 'Medium'"
+        (click)="selectTab('Medium')"
+      >
+        <span class="ql-dot dot-medium"></span>
+        <span>Medium</span>
+        <span class="ql-tab-count">{{ counts().Medium }}</span>
       </button>
-    </div>
-  </form>
+
+      <button
+        type="button"
+        role="tab"
+        class="ql-tab ql-tab-hard"
+        [class.is-active]="activeTab() === 'Hard'"
+        [attr.aria-selected]="activeTab() === 'Hard'"
+        (click)="selectTab('Hard')"
+      >
+        <span class="ql-dot dot-hard"></span>
+        <span>Hard</span>
+        <span class="ql-tab-count">{{ counts().Hard }}</span>
+      </button>
+    </nav>
+
+    <!-- Main Content -->
+    @if (counts().All === 0) {
+      <div class="ql-empty-state">
+        <div class="ql-empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5M8.5 11h5" stroke-linecap="round" />
+          </svg>
+        </div>
+        <h2>No matching questions found</h2>
+        <p>
+          @if (searchQuery()) {
+            We couldn't find any questions matching "<strong>{{ searchQuery() }}</strong>". Try a different keyword or clear the search.
+          } @else {
+            Questions loaded from your database will appear here grouped by difficulty.
+          }
+        </p>
+        @if (searchQuery()) {
+          <button type="button" class="ql-primary-btn" (click)="clearSearch()">
+            Clear Search
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="ql-groups-stack">
+        @for (group of groupedSections(); track group.difficulty) {
+          <section class="ql-group-section" [attr.aria-label]="group.label + ' questions'">
+            <!-- Group Header -->
+            <div class="ql-group-header">
+              <div class="ql-group-heading-wrap">
+                @switch (group.difficulty) {
+                  @case ('Easy') {
+                    <span class="ql-diff-badge badge-easy">Easy</span>
+                  }
+                  @case ('Medium') {
+                    <span class="ql-diff-badge badge-medium">Medium</span>
+                  }
+                  @case ('Hard') {
+                    <span class="ql-diff-badge badge-hard">Hard</span>
+                  }
+                }
+                <div>
+                  <h2 class="ql-group-title">{{ group.label }} Challenges</h2>
+                  <p class="ql-group-subtitle">{{ group.subtitle }}</p>
+                </div>
+              </div>
+
+              <span class="ql-group-counter">
+                Showing {{ group.visibleQuestions.length }} of {{ group.totalCount }}
+              </span>
+            </div>
+
+            @if (group.totalCount === 0) {
+              <div class="ql-group-empty">
+                No {{ group.label.toLowerCase() }} questions match your search.
+              </div>
+            } @else {
+              @switch (viewMode()) {
+                <!-- CARDS VIEW (Default) -->
+                @case ('cards') {
+                  <div class="ql-card-grid">
+                    @for (q of group.visibleQuestions; track trackQuestion($index, q)) {
+                      <article
+                        class="ql-card"
+                        tabindex="0"
+                        role="button"
+                        (click)="openEditor(q)"
+                        (keydown.enter)="openEditor(q)"
+                        (keydown.space)="$event.preventDefault(); openEditor(q)"
+                      >
+                        <div class="ql-card-top">
+                          <span class="ql-topic-badge">{{ q.topic }}</span>
+
+                          <div class="ql-card-top-right">
+                            <span class="ql-lang-pill">{{ q.language }}</span>
+                            @switch (q.difficulty) {
+                              @case ('Easy') {
+                                <span class="ql-diff-badge badge-easy">Easy</span>
+                              }
+                              @case ('Medium') {
+                                <span class="ql-diff-badge badge-medium">Medium</span>
+                              }
+                              @case ('Hard') {
+                                <span class="ql-diff-badge badge-hard">Hard</span>
+                              }
+                            }
+                          </div>
+                        </div>
+
+                        <h3 class="ql-card-title">{{ q.title }}</h3>
+                        <p class="ql-card-brief">{{ q.brief }}</p>
+
+                        @if (q.tags.length > 0) {
+                          <div class="ql-tags-row">
+                            @for (tag of q.tags.slice(0, 3); track tag) {
+                              <span class="ql-tag">#{{ tag }}</span>
+                            }
+                            @if (q.tags.length > 3) {
+                              <span class="ql-tag ql-tag-more">+{{ q.tags.length - 3 }}</span>
+                            }
+                          </div>
+                        }
+
+                        <div class="ql-card-footer">
+                          <div class="ql-card-meta">
+                            <span class="ql-score-chip">{{ q.score }} pts</span>
+                            @if (q.allowAiExplanation) {
+                              <span class="ql-ai-chip" title="AI Code Review Enabled">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                  <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" stroke-linejoin="round" />
+                                </svg>
+                                AI Review
+                              </span>
+                            }
+                          </div>
+
+                          <span class="ql-solve-link">
+                            Solve
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                          </span>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                }
+
+                <!-- TABLE VIEW -->
+                @case ('table') {
+                  <div class="ql-table-card">
+                    <div class="ql-table-scroll">
+                      <table class="ql-table">
+                        <thead>
+                          <tr>
+                            <th class="col-num">#</th>
+                            <th class="col-title">Question</th>
+                            <th class="col-topic">Topic</th>
+                            <th class="col-lang">Language</th>
+                            <th class="col-score">Points</th>
+                            <th class="col-action">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (q of group.visibleQuestions; track trackQuestion($index, q)) {
+                            <tr
+                              class="ql-table-row"
+                              tabindex="0"
+                              (click)="openEditor(q)"
+                              (keydown.enter)="openEditor(q)"
+                            >
+                              <td class="col-num">{{ $index + 1 }}</td>
+                              <td class="col-title">
+                                <div class="ql-table-title-wrap">
+                                  <span class="ql-table-title">{{ q.title }}</span>
+                                  <span class="ql-table-brief">{{ q.brief }}</span>
+                                  @if (q.tags.length > 0) {
+                                    <div class="ql-table-tags">
+                                      @for (tag of q.tags.slice(0, 3); track tag) {
+                                        <span class="ql-tag">#{{ tag }}</span>
+                                      }
+                                      @if (q.allowAiExplanation) {
+                                        <span class="ql-ai-inline">AI Review</span>
+                                      }
+                                    </div>
+                                  }
+                                </div>
+                              </td>
+                              <td class="col-topic">
+                                <span class="ql-topic-badge">{{ q.topic }}</span>
+                              </td>
+                              <td class="col-lang">
+                                <span class="ql-lang-pill">{{ q.language }}</span>
+                              </td>
+                              <td class="col-score">
+                                <span class="ql-score-chip">{{ q.score }} pts</span>
+                              </td>
+                              <td class="col-action">
+                                <button
+                                  type="button"
+                                  class="ql-table-cta"
+                                  (click)="$event.stopPropagation(); openEditor(q)"
+                                >
+                                  Solve
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+                                  </svg>
+                                </button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                }
+              }
+
+              <!-- Per-Difficulty Load More (+100) -->
+              @if (group.remainingCount > 0) {
+                <div class="ql-load-more-wrap">
+                  <button
+                    type="button"
+                    class="ql-load-more-btn"
+                    (click)="loadMore(group.difficulty)"
+                  >
+                    Load {{ getNextLoadCount(group.remainingCount) }} More {{ group.label }} Questions
+                    <span class="ql-load-more-meta">({{ group.remainingCount }} remaining)</span>
+                  </button>
+                </div>
+              }
+            }
+          </section>
+        }
+      </div>
+    }
+  </div>
 </div>
-}
-
-@if(showQuestionList()) {
-    
-}

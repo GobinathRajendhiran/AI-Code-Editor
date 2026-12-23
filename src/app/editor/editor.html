@@ -1,244 +1,443 @@
-<div class="code-analyzer-page">
-  <div class="page-header">
-    <div>
-      <p class="eyebrow">Interview Practice</p>
-      <h1>Code AI Analyzer</h1>
-      <p class="subtitle">
-        Select a question, write your solution, and get AI-based feedback.
-      </p>
+<div class="ed-page">
+  <div class="ed-glow-orb" aria-hidden="true"></div>
+
+  <!-- Toast Feedback -->
+  @if (statusMessage()) {
+    <div class="ed-toast" role="status" aria-live="polite">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M20 6 9 17l-5-5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>{{ statusMessage() }}</span>
     </div>
-  </div>
+  }
 
-  <div class="analyzer-layout">
-
-    <!-- LEFT PANEL -->
-    <aside class="problem-panel">
-      <div class="panel-card">
-        <label for="problemSelector" class="field-label">
-          Select Problem
-        </label>
-
-        <select
-          id="problemSelector"
-          class="problem-select"
-          [(ngModel)]="selectedQuestionId"
-          (change)="onQuestionChange()"
+  <div class="ed-shell">
+    <!-- Top Workspace Bar -->
+    <header class="ed-topbar">
+      <div class="ed-topbar-left">
+        <button
+          type="button"
+          class="ed-back-btn"
+          (click)="goBackToQuestions()"
         >
-          <option value="">Choose a question</option>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 12H5m6-6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Questions</span>
+        </button>
 
-          <option
-            *ngFor="let question of questions"
-            [value]="question.id"
-          >
-            {{ question.title }} - {{ question.difficulty }}
-          </option>
-        </select>
+        @if (selectedQuestion(); as q) {
+          <div class="ed-divider" aria-hidden="true"></div>
+          <div class="ed-topbar-title-wrap">
+            <h1 class="ed-topbar-title">{{ q.title }}</h1>
+            <div class="ed-topbar-badges">
+              @switch (q.difficulty) {
+                @case ('Easy') {
+                  <span class="ed-diff-badge badge-easy">Easy</span>
+                }
+                @case ('Medium') {
+                  <span class="ed-diff-badge badge-medium">Medium</span>
+                }
+                @case ('Hard') {
+                  <span class="ed-diff-badge badge-hard">Hard</span>
+                }
+              }
+              <span class="ed-topic-pill">{{ q.topic }}</span>
+              <span class="ed-score-pill">{{ q.score }} pts</span>
+            </div>
+          </div>
+        }
       </div>
 
-      <div class="panel-card" *ngIf="selectedQuestion">
-        <div class="question-meta">
-          <span class="badge topic">
-            {{ selectedQuestion.topic }}
-          </span>
-
-          <span
-            class="badge"
-            [ngClass]="{
-              'easy': selectedQuestion.difficulty === 'Easy',
-              'medium': selectedQuestion.difficulty === 'Medium',
-              'hard': selectedQuestion.difficulty === 'Hard'
-            }"
-          >
-            {{ selectedQuestion.difficulty }}
-          </span>
+      @if (selectedQuestion(); as q) {
+        <div class="ed-topbar-right">
+          <span class="ed-lang-badge">{{ q.language }}</span>
+          @if (q.allowAiExplanation) {
+            <span class="ed-ai-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" stroke-linejoin="round" />
+              </svg>
+              AI Review Ready
+            </span>
+          }
         </div>
+      }
+    </header>
 
-        <h2 class="question-title">
-          {{ selectedQuestion.title }}
-        </h2>
-
-        <p class="question-brief">
-          {{ selectedQuestion.brief }}
+    <!-- Missing Question Fallback -->
+    @if (!selectedQuestion()) {
+      <section class="ed-empty-card">
+        <div class="ed-empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M9 12h6m-6 4h6M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" stroke-linecap="round" />
+          </svg>
+        </div>
+        <h2>No question selected</h2>
+        <p>
+          Choose a coding challenge from the question list to load its starter code and run AI code reviews.
         </p>
-
-        <div class="question-section">
-          <h3>Description</h3>
-          <p>{{ selectedQuestion.description }}</p>
-        </div>
-
-        <div class="question-section">
-          <h3>Sample Input</h3>
-          <pre>{{ selectedQuestion.sampleInput }}</pre>
-        </div>
-
-        <div class="question-section">
-          <h3>Sample Output</h3>
-          <pre>{{ selectedQuestion.sampleOutput }}</pre>
-        </div>
-
-        <div class="question-section">
-          <h3>Explanation</h3>
-          <p>{{ selectedQuestion.explanation }}</p>
-        </div>
-
-        <div class="question-section">
-          <h3>Constraints</h3>
-          <p>{{ selectedQuestion.constraints }}</p>
-        </div>
-
-        <div class="tag-list" *ngIf="selectedQuestion.tags.length">
-          <span
-            class="tag"
-            *ngFor="let tag of selectedQuestion.tags"
-          >
-            #{{ tag }}
-          </span>
-        </div>
-      </div>
-    </aside>
-
-    <!-- RIGHT PANEL -->
-    <main class="editor-panel">
-
-      <section class="editor-card">
-        <div class="editor-header">
-          <div>
-            <h2>Code Editor</h2>
-            <p>
-              Language:
-              <strong>{{ selectedQuestion?.language || 'JavaScript' }}</strong>
-            </p>
-          </div>
-
-          <button
-            type="button"
-            class="btn btn-light"
-            (click)="resetStarterCode()"
-            [disabled]="!selectedQuestion"
-          >
-            Reset Code
-          </button>
-        </div>
-
-        <!-- Simple textarea version -->
-        <textarea
-          class="code-editor"
-          [(ngModel)]="userCode"
-          spellcheck="false"
-          placeholder="Select a question to load starter code..."
-        ></textarea>
-
-        <!-- If you use Monaco later, replace textarea with ngx-monaco-editor -->
-        <!--
-        <ngx-monaco-editor
-          class="monaco-editor"
-          [options]="editorOptions"
-          [(ngModel)]="userCode">
-        </ngx-monaco-editor>
-        -->
-
-        <div class="editor-actions">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            (click)="saveAttempt()"
-            [disabled]="!selectedQuestion || !userCode.trim()"
-          >
-            Save Attempt
-          </button>
-
-          <button
-            type="button"
-            class="btn btn-primary"
-            (click)="analyzeCode()"
-            [disabled]="!selectedQuestion || !userCode.trim()"
-          >
-            Analyze Code
-          </button>
-        </div>
-      </section>
-
-      <!-- AI RESULT PANEL -->
-       @if(aiResult()) {
-         <section class="result-card">
-           <div class="result-header">
-             <h2>AI Result</h2>
-             <span class="score-pill">
-               Score: {{ aiResult()?.score }}/100
-             </span>
-           </div>
-   
-           <div class="result-grid">
-             <div class="result-box">
-               <h3>Correctness</h3>
-               <p>{{ aiResult()?.correctness }}</p>
-             </div>
-   
-             <div class="result-box">
-               <h3>Code Quality</h3>
-               <p>{{ aiResult()?.codeQuality }}</p>
-             </div>
-   
-             <div class="result-box">
-               <h3>Time Complexity</h3>
-               <p>{{ aiResult()?.timeComplexity }}</p>
-             </div>
-   
-             <div class="result-box">
-               <h3>Space Complexity</h3>
-               <p>{{ aiResult()?.spaceComplexity }}</p>
-             </div>
-           </div>
-   
-           <div class="result-section">
-             <h3>Mistakes</h3>
-             <ul>
-               <li *ngFor="let mistake of aiResult()?.mistakes">
-                 {{ mistake }}
-               </li>
-             </ul>
-           </div>
-   
-           <div class="result-section">
-             <h3>Better Solution</h3>
-             <pre>{{ aiResult()?.betterSolution }}</pre>
-           </div>
-   
-           <div class="result-section">
-             <h3>Interview Explanation</h3>
-             <p>{{ aiResult()?.interviewExplanation }}</p>
-           </div>
-         </section>
-       }
-
-      <!-- SAVED ATTEMPTS -->
-      <section class="attempt-card" *ngIf="savedAttempts.length">
-        <div class="section-header">
-          <h2>Saved Attempts</h2>
-          <p>Your previous solutions for this question.</p>
-        </div>
-
-        <div
-          class="attempt-item"
-          *ngFor="let attempt of savedAttempts; let i = index"
+        <button
+          type="button"
+          class="ed-btn ed-btn-primary"
+          (click)="goBackToQuestions()"
         >
-          <div class="attempt-header">
-            <strong>Attempt {{ i + 1 }}</strong>
-            <span>{{ attempt.createdAt | date: 'medium' }}</span>
-          </div>
-
-          <pre>{{ attempt.code }}</pre>
-
-          <button
-            type="button"
-            class="btn btn-small"
-            (click)="loadAttempt(attempt)"
-          >
-            Load Attempt
-          </button>
-        </div>
+          Browse Questions
+        </button>
       </section>
+    } @else {
+      @let q = selectedQuestion()!;
 
-    </main>
+      <!-- Main Split Workspace -->
+      <div class="ed-workspace">
+        <!-- LEFT PANE: Problem Details & Saved Attempts -->
+        <aside class="ed-left-pane">
+          <div class="ed-pane-card">
+            <div class="ed-pane-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                class="ed-pane-tab"
+                [class.is-active]="activeLeftTab() === 'problem'"
+                [attr.aria-selected]="activeLeftTab() === 'problem'"
+                (click)="setLeftTab('problem')"
+              >
+                Problem
+              </button>
+
+              @if (q.allowSavedAttempts !== false) {
+                <button
+                  type="button"
+                  role="tab"
+                  class="ed-pane-tab"
+                  [class.is-active]="activeLeftTab() === 'attempts'"
+                  [attr.aria-selected]="activeLeftTab() === 'attempts'"
+                  (click)="setLeftTab('attempts')"
+                >
+                  Saved Attempts
+                  <span class="ed-tab-count">{{ savedAttempts().length }}</span>
+                </button>
+              }
+            </div>
+
+            @switch (activeLeftTab()) {
+              <!-- PROBLEM DETAILS TAB -->
+              @case ('problem') {
+                <div class="ed-pane-body">
+                  <p class="ed-brief">{{ q.brief }}</p>
+
+                  <div class="ed-section">
+                    <h3>Description</h3>
+                    <p>{{ q.description }}</p>
+                  </div>
+
+                  <div class="ed-io-grid">
+                    <div class="ed-section">
+                      <h3>Sample Input</h3>
+                      <pre class="ed-code-block">{{ q.sampleInput }}</pre>
+                    </div>
+
+                    <div class="ed-section">
+                      <h3>Sample Output</h3>
+                      <pre class="ed-code-block">{{ q.sampleOutput }}</pre>
+                    </div>
+                  </div>
+
+                  @if (q.explanation) {
+                    <div class="ed-section">
+                      <h3>Explanation</h3>
+                      <div class="ed-callout">
+                        {{ q.explanation }}
+                      </div>
+                    </div>
+                  }
+
+                  @if (q.constraints) {
+                    <div class="ed-section">
+                      <h3>Constraints</h3>
+                      <div class="ed-constraint-box">
+                        {{ q.constraints }}
+                      </div>
+                    </div>
+                  }
+
+                  @if (q.tags.length > 0) {
+                    <div class="ed-tags">
+                      @for (tag of q.tags; track tag) {
+                        <span class="ed-tag">#{{ tag }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              <!-- SAVED ATTEMPTS TAB -->
+              @case ('attempts') {
+                <div class="ed-pane-body">
+                  @if (savedAttempts().length === 0) {
+                    <div class="ed-attempts-empty">
+                      <p>No saved attempts yet for this question.</p>
+                      <span>Click <strong>Save Attempt</strong> below the editor to snapshot your progress.</span>
+                    </div>
+                  } @else {
+                    <div class="ed-attempt-list">
+                      @for (attempt of savedAttempts(); track attempt.id) {
+                        <article class="ed-attempt-card">
+                          <div class="ed-attempt-top">
+                            <div>
+                              <strong>Attempt #{{ savedAttempts().length - $index }}</strong>
+                              <span class="ed-attempt-date">
+                                {{ attempt.createdAt | date: 'medium' }}
+                              </span>
+                            </div>
+
+                            <div class="ed-attempt-actions">
+                              <button
+                                type="button"
+                                class="ed-mini-btn ed-mini-load"
+                                (click)="loadAttempt(attempt)"
+                              >
+                                Load
+                              </button>
+                              <button
+                                type="button"
+                                class="ed-mini-btn ed-mini-delete"
+                                (click)="deleteAttempt(attempt.id)"
+                                aria-label="Delete attempt"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+
+                          <pre class="ed-code-block ed-attempt-code">{{ attempt.code }}</pre>
+                        </article>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            }
+          </div>
+        </aside>
+
+        <!-- RIGHT PANE: Code Editor & AI Review Results -->
+        <main class="ed-right-pane">
+          <!-- Code Editor Card -->
+          <section class="ed-editor-card">
+            <div class="ed-editor-header">
+              <div class="ed-editor-heading">
+                <div class="ed-window-dots" aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </div>
+                <span class="ed-editor-label">Solution Editor</span>
+                <span class="ed-editor-lang">{{ q.language }}</span>
+              </div>
+
+              <div class="ed-editor-header-actions">
+                <span class="ed-line-meta">{{ lineNumbers().length }} lines</span>
+                <button
+                  type="button"
+                  class="ed-btn ed-btn-ghost"
+                  (click)="resetStarterCode()"
+                  [disabled]="isAnalyzing()"
+                >
+                  Reset Code
+                </button>
+              </div>
+            </div>
+
+            <!-- Code Input Area with Line Numbers -->
+            <div class="ed-code-surface">
+              <div class="ed-gutter" #gutterRef aria-hidden="true">
+                @for (num of lineNumbers(); track num) {
+                  <span>{{ num }}</span>
+                }
+              </div>
+
+              <textarea
+                #codeArea
+                class="ed-textarea"
+                [ngModel]="userCode()"
+                (ngModelChange)="onCodeChange($event)"
+                (scroll)="syncScroll(codeArea)"
+                (keydown)="handleEditorKeydown($event)"
+                spellcheck="false"
+                autocomplete="off"
+                autocapitalize="off"
+                placeholder="// Write your solution here..."
+                aria-label="Code editor"
+              ></textarea>
+            </div>
+
+            <!-- Action Footer -->
+            <div class="ed-editor-footer">
+              <span class="ed-editor-hint">Tip: Press <kbd>Tab</kbd> to indent</span>
+
+              <div class="ed-editor-buttons">
+                @if (q.allowSavedAttempts !== false) {
+                  <button
+                    type="button"
+                    class="ed-btn ed-btn-secondary"
+                    (click)="saveAttempt()"
+                    [disabled]="!canSubmit()"
+                  >
+                    Save Attempt
+                  </button>
+                }
+
+                <button
+                  type="button"
+                  class="ed-btn ed-btn-primary"
+                  (click)="analyzeCode()"
+                  [disabled]="!canSubmit()"
+                >
+                  @if (isAnalyzing()) {
+                    <span class="ed-spinner" aria-hidden="true"></span>
+                    <span>Analyzing...</span>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" stroke-linejoin="round" />
+                    </svg>
+                    <span>Analyze Code</span>
+                  }
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Error Banner -->
+          @if (analyzeError()) {
+            <div class="ed-error-banner" role="alert">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v4m0 4h.01" stroke-linecap="round" />
+              </svg>
+              <span>{{ analyzeError() }}</span>
+            </div>
+          }
+
+          <!-- Analyzing Skeleton -->
+          @if (isAnalyzing()) {
+            <section class="ed-result-card ed-loading-card" aria-busy="true">
+              <div class="ed-loading-row">
+                <span class="ed-spinner ed-spinner-primary"></span>
+                <div>
+                  <h3>Reviewing your solution with AI...</h3>
+                  <p>Checking correctness, edge cases, time/space complexity, and code readability.</p>
+                </div>
+              </div>
+            </section>
+          }
+
+          <!-- AI REVIEW RESULT PANEL -->
+          @if (aiResult(); as result) {
+            <section class="ed-result-card" #resultSection>
+              <div class="ed-result-header">
+                <div>
+                  <span class="ed-result-eyebrow">AI Code Review</span>
+                  <h2>Evaluation Summary</h2>
+                </div>
+
+                @switch (scoreTier()) {
+                  @case ('high') {
+                    <div class="ed-score-badge score-high">
+                      <span class="ed-score-num">{{ result.score }}</span>
+                      <span class="ed-score-max">/ 100</span>
+                    </div>
+                  }
+                  @case ('mid') {
+                    <div class="ed-score-badge score-mid">
+                      <span class="ed-score-num">{{ result.score }}</span>
+                      <span class="ed-score-max">/ 100</span>
+                    </div>
+                  }
+                  @case ('low') {
+                    <div class="ed-score-badge score-low">
+                      <span class="ed-score-num">{{ result.score }}</span>
+                      <span class="ed-score-max">/ 100</span>
+                    </div>
+                  }
+                }
+              </div>
+
+              <!-- 4 Core Metrics -->
+              <div class="ed-metrics-grid">
+                <div class="ed-metric-box">
+                  <h3>Correctness</h3>
+                  <p>{{ result.correctness }}</p>
+                </div>
+
+                <div class="ed-metric-box">
+                  <h3>Code Quality</h3>
+                  <p>{{ result.codeQuality }}</p>
+                </div>
+
+                <div class="ed-metric-box">
+                  <h3>Time Complexity</h3>
+                  <p class="ed-mono-metric">{{ result.timeComplexity }}</p>
+                </div>
+
+                <div class="ed-metric-box">
+                  <h3>Space Complexity</h3>
+                  <p class="ed-mono-metric">{{ result.spaceComplexity }}</p>
+                </div>
+              </div>
+
+              <!-- Mistakes & Edge Cases -->
+              <div class="ed-result-block">
+                <h3>Mistakes & Improvement Points</h3>
+                @if (result.mistakes && result.mistakes.length > 0) {
+                  <ul class="ed-mistakes-list">
+                    @for (mistake of result.mistakes; track $index) {
+                      <li>{{ mistake }}</li>
+                    }
+                  </ul>
+                } @else {
+                  <div class="ed-clean-pass">
+                    No major issues or edge-case mistakes detected in this submission.
+                  </div>
+                }
+              </div>
+
+              <!-- Better Solution -->
+              @if (result.betterSolution) {
+                <div class="ed-result-block">
+                  <div class="ed-block-header">
+                    <h3>Recommended Solution</h3>
+                    <div class="ed-block-actions">
+                      <button
+                        type="button"
+                        class="ed-mini-btn ed-mini-load"
+                        (click)="copyBetterSolution()"
+                      >
+                        {{ copiedSolution() ? 'Copied!' : 'Copy' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="ed-mini-btn ed-mini-apply"
+                        (click)="applyBetterSolution()"
+                      >
+                        Apply to Editor
+                      </button>
+                    </div>
+                  </div>
+                  <pre class="ed-code-block">{{ result.betterSolution }}</pre>
+                </div>
+              }
+
+              <!-- Interview Explanation -->
+              @if (q.allowAiExplanation !== false && result.interviewExplanation) {
+                <div class="ed-result-block">
+                  <h3>How to Explain This in an Interview</h3>
+                  <div class="ed-interview-tip">
+                    {{ result.interviewExplanation }}
+                  </div>
+                </div>
+              }
+            </section>
+          }
+        </main>
+      </div>
+    }
   </div>
 </div>
